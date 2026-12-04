@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/miyankooo/SimpleReminders/compare/v2.1.0...v2.2.0) (2026-12-04)
+
+
+### Features
+
+* Checklists can be dragged to reorder and cleared with Reset ([3d452ed](https://github.com/miyankooo/SimpleReminders/commit/3d452ed70c30c5fbd90ddf1200d44584baa2d5da))
+* Countdown uses a number box and unit dropdown for seconds, minutes, hours, days, weeks or months, plus Restart ([3d452ed](https://github.com/miyankooo/SimpleReminders/commit/3d452ed70c30c5fbd90ddf1200d44584baa2d5da))
+* Raid Warning and Clock Alarm alerts, with a pulsing minimap button that opens the fired alarm ([3d452ed](https://github.com/miyankooo/SimpleReminders/commit/3d452ed70c30c5fbd90ddf1200d44584baa2d5da))
+* Search the list from the attic, collapse Scheduled and Notes groups, view row tooltips and right-click rows for quick actions ([3d452ed](https://github.com/miyankooo/SimpleReminders/commit/3d452ed70c30c5fbd90ddf1200d44584baa2d5da))
+* Time of Day uses hour, minute and AM/PM dropdowns with a 24 Hour Mode toggle ([3d452ed](https://github.com/miyankooo/SimpleReminders/commit/3d452ed70c30c5fbd90ddf1200d44584baa2d5da))
+* Zone keeps free entry with live suggestions for zones, subzones, dungeons and raids, and right-click on Current Zone fills your subzone ([3d452ed](https://github.com/miyankooo/SimpleReminders/commit/3d452ed70c30c5fbd90ddf1200d44584baa2d5da))
+
 ## [2.1.0](https://github.com/miyankooo/SimpleReminders/compare/v2.0.0...v2.1.0) (2026-11-23)
 
 
