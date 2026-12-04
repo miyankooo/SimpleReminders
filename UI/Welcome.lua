@@ -13,7 +13,7 @@ end
 
 function ns.PrintWelcome()
     ns.Print("Keeps reminders with a note or a checklist and alerts you by countdown, time of day or zone, as a"
-        .. " whisper or a chat line. Open the " .. SurfaceLink(ns.title) .. " window or type /rm to add your first reminder.")
+        .. " whisper, chat line, raid warning or clock alarm. Open the " .. SurfaceLink(ns.title) .. " window or type /rm to add your first reminder.")
 end
 
 -- /rm intro: the welcome line now, and the help tip again, at once in an open window.

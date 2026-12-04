@@ -8,6 +8,9 @@ local DAY = 86400
 -- A bare number counts as minutes, the unit players mean most often.
 local UNITS = {
     [""] = 60,
+    mo = 2592000, month = 2592000, months = 2592000,
+    w = 604800, wk = 604800, wks = 604800, week = 604800, weeks = 604800,
+    d = 86400, day = 86400, days = 86400,
     h = 3600, hr = 3600, hrs = 3600, hour = 3600, hours = 3600,
     m = 60, min = 60, mins = 60, minute = 60, minutes = 60,
     s = 1, sec = 1, secs = 1, second = 1, seconds = 1,
@@ -127,17 +130,36 @@ function Time.NextClock(r, now)
     end
 end
 
--- Hour and minute in the player's 12 or 24 hour clock setting.
+-- Hour and minute in the addon's 12 or 24 hour clock setting.
 function Time.FormatClock(hour, minute)
-    return GameTime_GetFormattedTime(hour, minute, true)
+    if ns.Use24Hour() then return string.format("%02d:%02d", hour, minute) end
+    local hour12 = hour % 12
+    if hour12 == 0 then hour12 = 12 end
+    return string.format("%d:%02d %s", hour12, minute, hour < 12 and TIMEMANAGER_AM or TIMEMANAGER_PM)
 end
 
--- The window's field text for a stored reminder, in a form Parse reads back. A countdown reads
--- like "1h 30m". A time follows the clock setting, or 24 hour where the client's AM and PM words
--- do not parse.
+-- The next whole hour on the realm or local clock, used when switching a reminder to Time of Day.
+function Time.NextWholeHour(realm)
+    local hour = realm and GetGameTime() or date("*t").hour
+    return (hour + 1) % 24, 0
+end
+
+-- Splits stored seconds into a whole number and the largest matching unit for the countdown fields.
+function Time.SplitDuration(seconds)
+    if not seconds or seconds <= 0 then return nil, ns.DEFAULT_TIME_UNIT end
+    for i = #ns.TIME_UNITS, 1, -1 do
+        local unit = ns.TIME_UNITS[i]
+        if seconds % unit.seconds == 0 then
+            return seconds / unit.seconds, unit.key
+        end
+    end
+    return seconds, "s"
+end
+
+-- The window's field text for a stored reminder, in a form Parse reads back.
 function Time.FormatDuration(seconds)
     local parts = {}
-    for _, unit in ipairs({ { 3600, "h" }, { 60, "m" }, { 1, "s" } }) do
+    for _, unit in ipairs({ { 2592000, "mo" }, { 604800, "w" }, { 86400, "d" }, { 3600, "h" }, { 60, "m" }, { 1, "s" } }) do
         local count = math.floor(seconds / unit[1])
         if count > 0 then parts[#parts + 1] = count .. unit[2] end
         seconds = seconds % unit[1]

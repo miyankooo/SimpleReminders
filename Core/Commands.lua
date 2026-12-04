@@ -28,6 +28,9 @@ local OPTIONS = {
     whisper = setOutput("whisper"),
     print = setOutput("print"),
     chat = setOutput("print"),
+    warning = setOutput("warning"),
+    rw = setOutput("warning"),
+    alarm = setOutput("alarm"),
     realm = setRealm(true),
     server = setRealm(true),
     ["local"] = setRealm(false),
@@ -165,7 +168,7 @@ local HELP = "Type /rm to open the window, /rm in 30m <title>, /rm at 20:30 <tit
     .. " to add a reminder, /rm here <title> for the zone you are in, /rm list, /rm edit 2, /rm test 2, /rm remove 2"
     .. " or /rm clear to manage them, /rm intro to see the welcome line and the tip again, /rm minimap to show or"
     .. " hide the minimap button, or /rm help for this list."
-    .. " Options go before the title: whisper or chat, repeat, and for /rm at realm or local, daily or"
+    .. " Options go before the title: whisper, chat, warning or alarm, repeat, and for /rm at realm or local, daily or"
     .. " weekdays such as monday wednesday."
 
 -- A bare /rm toggles the window, the first word picks the command.

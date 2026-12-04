@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Simple Reminders
-## Notes: Reminders with a note or a checklist, by countdown, time of day or zone, sent as a whisper or a chat line.
+## Notes: Reminders with a note or a checklist, by countdown, time of day or zone, sent as a whisper, chat line, raid warning or clock alarm.
 ## Author: miyanko
 ## Version: @project-version@
 ## Category: Miscellaneous
@@ -15,6 +15,8 @@ Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
 
 Core\Init.lua
 Core\Time.lua
+Core\Subzones.lua
+Core\Zones.lua
 Core\Reminders.lua
 Core\Commands.lua
 

@@ -12,14 +12,31 @@ ns.ICON = "Interface\\Icons\\INV_Misc_Bell_01"
 ns.KINDS = { "none", "timer", "clock", "zone" }
 ns.KIND_LABELS = { none = NONE, timer = "Countdown", clock = "Time of Day", zone = ZONE }
 
--- How a reminder reaches the player, with Blizzard's own names for the two chat types.
-ns.OUTPUTS = { "whisper", "print" }
-ns.OUTPUT_LABELS = { whisper = WHISPER, print = CHAT }
+-- How a reminder reaches the player, with Blizzard's own names where one exists.
+ns.OUTPUTS = { "whisper", "print", "warning", "alarm" }
+ns.OUTPUT_LABELS = { whisper = WHISPER, print = CHAT, warning = RAID_WARNING, alarm = "Clock Alarm" }
 ns.DEFAULT_OUTPUT = "whisper"
 
 -- What a reminder holds under its title: a note or a checklist.
 ns.BODIES = { "note", "checklist" }
 ns.BODY_LABELS = { note = "Note", checklist = "Checklist" }
+
+-- Units offered beside the countdown number box, from shortest to longest.
+ns.TIME_UNITS = {
+    { key = "s", label = "Seconds", seconds = 1 },
+    { key = "m", label = "Minutes", seconds = 60 },
+    { key = "h", label = "Hours", seconds = 3600 },
+    { key = "d", label = "Days", seconds = 86400 },
+    { key = "w", label = "Weeks", seconds = 604800 },
+    { key = "mo", label = "Months", seconds = 2592000 },
+}
+ns.TIME_UNIT_SECONDS = {}
+ns.TIME_UNIT_LABELS = {}
+for _, unit in ipairs(ns.TIME_UNITS) do
+    ns.TIME_UNIT_SECONDS[unit.key] = unit.seconds
+    ns.TIME_UNIT_LABELS[unit.key] = unit.label
+end
+ns.DEFAULT_TIME_UNIT = "m"
 
 -- A reminder's title, note and checklist items each take up to this many letters, a chat line's
 -- length.
@@ -68,4 +85,16 @@ end
 -- Blizzard's minimap clock uses (GameTime_GetTime).
 function ns.DefaultRealm()
     return not GetCVarBool("timeMgrUseLocalTime")
+end
+
+-- Time of day follows this addon's 24 hour toggle, falling back to Blizzard's clock CVar until changed.
+function ns.Use24Hour()
+    if SimpleRemindersDB and SimpleRemindersDB.militaryTime ~= nil then
+        return SimpleRemindersDB.militaryTime
+    end
+    return GetCVarBool("timeMgrUseMilitaryTime")
+end
+
+function ns.Set24Hour(use24)
+    if SimpleRemindersDB then SimpleRemindersDB.militaryTime = use24 == true end
 end

@@ -32,8 +32,16 @@ local function CreateLauncher(icon, db, onClick, fillTooltip)
     end
 end
 
+local setMinimapShown
+local pulseAnim, pulseTimer, alarmReminderId
+
 -- Blizzard's tooltip line helpers keep the colours of every native tooltip.
 local function fillTooltip(tooltip)
+    local alarmReminder = pulseAnim and pulseAnim:IsPlaying() and alarmReminderId and Reminders.Find(alarmReminderId)
+    if alarmReminder then
+        GameTooltip_AddColoredLine(tooltip, "Alarm: " .. Reminders.Name(alarmReminder), NORMAL_FONT_COLOR, true)
+        GameTooltip_AddBlankLineToTooltip(tooltip)
+    end
     local sorted = Reminders.Sorted()
     if #sorted == 0 then
         GameTooltip_AddDisabledLine(tooltip, "No reminders yet.")
@@ -49,15 +57,90 @@ local function fillTooltip(tooltip)
         end
     end
     GameTooltip_AddBlankLineToTooltip(tooltip)
-    GameTooltip_AddInstructionLine(tooltip, "Click to toggle the window.")
+    if alarmReminder then
+        GameTooltip_AddInstructionLine(tooltip, "Click to open this reminder.")
+    elseif pulseAnim and pulseAnim:IsPlaying() then
+        GameTooltip_AddInstructionLine(tooltip, "Click to stop the alarm and toggle the window.")
+    else
+        GameTooltip_AddInstructionLine(tooltip, "Click to toggle the window.")
+    end
 end
 
-local setMinimapShown
+-- Blizzard's minimap edge pulse (GarrLanding-CircleGlow, Blizzard_Minimap/Mainline/Minimap.xml:153-199),
+-- ADD blended, desaturated and tinted gold, scaled by 46/33 so its ring meets the button's edge.
+local function createPulse(button)
+    if not button then return nil end
+    local glow = button:CreateTexture(nil, "OVERLAY")
+    glow:SetAtlas("GarrLanding-CircleGlow", false)
+    glow:SetBlendMode("ADD")
+    glow:SetDesaturated(true)
+    glow:SetVertexColor(NORMAL_FONT_COLOR:GetRGB())
+    local size = button:GetWidth() * 46 / 33
+    glow:SetSize(size, size)
+    glow:SetPoint("CENTER")
+    glow:SetAlpha(0)
+    glow:Hide()
+
+    local anim = glow:CreateAnimationGroup()
+    anim:SetLooping("REPEAT")
+    local fadeIn = anim:CreateAnimation("Alpha")
+    fadeIn:SetFromAlpha(0)
+    fadeIn:SetToAlpha(1)
+    fadeIn:SetDuration(0.5)
+    fadeIn:SetOrder(1)
+    local fadeOut = anim:CreateAnimation("Alpha")
+    fadeOut:SetStartDelay(0.5)
+    fadeOut:SetFromAlpha(1)
+    fadeOut:SetToAlpha(0)
+    fadeOut:SetDuration(1)
+    fadeOut:SetOrder(1)
+    local scale = anim:CreateAnimation("Scale")
+    scale:SetScaleFrom(0.75, 0.75)
+    scale:SetScaleTo(1.1, 1.1)
+    scale:SetDuration(0.75)
+    scale:SetOrder(1)
+    anim:SetScript("OnPlay", function() glow:Show() end)
+    anim:SetScript("OnStop", function() glow:Hide() end)
+    return anim
+end
+
+function ns.IsAlarmPulsing()
+    return pulseAnim ~= nil and pulseAnim:IsPlaying()
+end
+
+function ns.StopAlarmPulse()
+    alarmReminderId = nil
+    if pulseTimer then
+        pulseTimer:Cancel()
+        pulseTimer = nil
+    end
+    if pulseAnim and pulseAnim:IsPlaying() then pulseAnim:Stop() end
+end
+
+function ns.StartAlarmPulse(duration, reminderId)
+    if not pulseAnim then return end
+    if pulseTimer then
+        pulseTimer:Cancel()
+        pulseTimer = nil
+    end
+    alarmReminderId = reminderId
+    if not pulseAnim:IsPlaying() then pulseAnim:Play() end
+    if duration then pulseTimer = C_Timer.NewTimer(duration, ns.StopAlarmPulse) end
+end
 
 -- The minimap button and the addon menu entry share this click and tooltip. Its position lives in
 -- the account-wide table, so every character shares it.
 function ns.SetupLauncher()
-    setMinimapShown = CreateLauncher(ns.ICON, SimpleRemindersDB.minimap, function() ns.TogglePanel() end, fillTooltip)
+    setMinimapShown = CreateLauncher(ns.ICON, SimpleRemindersDB.minimap, function()
+        local r = pulseAnim and pulseAnim:IsPlaying() and alarmReminderId and Reminders.Find(alarmReminderId)
+        ns.StopAlarmPulse()
+        if r then
+            ns.EditInPanel(r)
+        else
+            ns.TogglePanel()
+        end
+    end, fillTooltip)
+    pulseAnim = createPulse(LibStub("LibDBIcon-1.0"):GetMinimapButton(ns.title))
 end
 
 -- /rm minimap flips only the minimap button. The addon menu entry always stays as the way back.

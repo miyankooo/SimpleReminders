@@ -175,12 +175,46 @@ local function systemLine(text)
     addToChat(DEFAULT_CHAT_FRAME, "[" .. ns.title .. "]: " .. text, ChatTypeInfo.SYSTEM)
 end
 
-local DELIVER = { whisper = whisper, print = systemLine }
+-- An own RaidWarningFrameTemplate frame overlaid on RaidWarningFrame: same font, scale animation,
+-- fading and Edit Mode position, without touching Blizzard's shared fontStringPool or combat anchors.
+local banner
+local function showBanner(text)
+    if not banner then
+        banner = CreateFrame("Frame", nil, UIParent, "RaidWarningFrameTemplate")
+        banner:UnregisterAllEvents()
+        banner:SetScript("OnEvent", nil)
+        banner:SetFrameStrata("HIGH")
+        banner:SetToplevel(true)
+        banner:SetAllPoints(RaidWarningFrame)
+    end
+    banner:AddMessage(C_ChatInfo.ReplaceIconAndGroupExpressions(text), ChatTypeInfo.RAID_WARNING)
+end
+
+-- Client-only raid warning across the screen centre with the raid warning sound, plus the chat line
+-- so the title link still opens the reminder.
+local function warning(chatText, bannerText)
+    systemLine(chatText)
+    showBanner(bannerText)
+    PlaySound(SOUNDKIT.RAID_WARNING)
+    FlashClientIcon()
+end
+
+-- Mirrors Blizzard's clock alarm (TimeManager_FireAlarm): chat line, screen banner, alarm chime and
+-- a pulse on the addon's minimap button. Previews stop pulsing after a few loops.
+local function alarm(chatText, bannerText, isPreview, reminderId)
+    systemLine(chatText)
+    showBanner(bannerText)
+    PlaySound(SOUNDKIT.ALARM_CLOCK_WARNING_2)
+    FlashClientIcon()
+    if ns.StartAlarmPulse then ns.StartAlarmPulse(isPreview and 4.5 or nil, reminderId) end
+end
+
+local DELIVER = { whisper = whisper, print = systemLine, warning = warning, alarm = alarm }
 
 -- The window previews an output with this, so the player sees and hears it before adding. A preview
 -- shows the bare title.
 function Reminders.Preview(output, text)
-    DELIVER[output](text)
+    DELIVER[output](text, text, true)
 end
 
 -- The title as an addon link (|Haddon:SimpleReminders:open:<id>|h) that opens the reminder in the window.
@@ -201,7 +235,7 @@ end
 -- Sends the title, then sets the next turn. A reminder that fires once stays in the list without a
 -- trigger, so its note or checklist is kept and its link still opens it.
 function Reminders.Fire(r, now)
-    DELIVER[r.output](openLink(r))
+    DELIVER[r.output](openLink(r), Reminders.Name(r), false, r.id)
     if r.rep then
         schedule(r, now)
     else
@@ -292,6 +326,41 @@ function Reminders.Remove(r)
     ns.RefreshPanel()
 end
 
+-- Restarts a running countdown from now without changing its length.
+function Reminders.Restart(r)
+    if r.kind ~= "timer" or not r.seconds then return end
+    r.due = GetServerTime() + r.seconds
+    ns.RefreshPanel(r)
+end
+
+-- Unticks every item of a checklist so a repeating prep list is ready for its next turn.
+function Reminders.ResetChecklist(r)
+    if r.body ~= "checklist" then return end
+    local changed = false
+    for _, item in ipairs(r.items) do
+        if item.done then
+            item.done = false
+            changed = true
+        end
+    end
+    if changed then ns.RefreshPanel(r) end
+end
+
+-- Whether a reminder matches a search query across its title, note, zone or checklist items.
+function Reminders.Matches(r, query)
+    query = strlower(ns.trim(query))
+    if query == "" then return true end
+    if strlower(Reminders.Name(r)):find(query, 1, true) then return true end
+    if r.zone and strlower(r.zone):find(query, 1, true) then return true end
+    if r.body == "note" and strlower(r.note or ""):find(query, 1, true) then return true end
+    if r.body == "checklist" then
+        for _, item in ipairs(r.items) do
+            if strlower(item.text):find(query, 1, true) then return true end
+        end
+    end
+    return false
+end
+
 -- Only this character's reminders, so other characters keep theirs.
 function Reminders.Clear()
     for _, r in ipairs(Reminders.Sorted()) do remove(r) end
@@ -342,8 +411,8 @@ local function onLink(_, link)
     end
 end
 
--- Reminders saved before titles had one text, which becomes the title. The raid warning output is
--- gone, so its reminders whisper.
+-- Reminders saved before titles had one text, which becomes the title. Unknown outputs fall back
+-- to the default.
 local function migrate(r)
     if r.text then r.title, r.text = r.text, nil end
     r.title = r.title or ""
