@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.3.0](https://github.com/miyankooo/SimpleReminders/compare/v2.2.0...v2.3.0) (2026-12-06)
+
+
+### Features
+
+* /rm takes account and offline before the title ([5634d31](https://github.com/miyankooo/SimpleReminders/commit/5634d3153627588232c0c8d4d253b7e4262db110))
+* Count Offline keeps a countdown running while you are logged out, otherwise it pauses at logout and resumes at login ([5634d31](https://github.com/miyankooo/SimpleReminders/commit/5634d3153627588232c0c8d4d253b7e4262db110))
+* Countdowns take a typed duration such as 1d 6h 10m beside the number and unit dropdown ([5634d31](https://github.com/miyankooo/SimpleReminders/commit/5634d3153627588232c0c8d4d253b7e4262db110))
+* New reminders belong to the character that makes them, and Account Wide shares one with every character ([5634d31](https://github.com/miyankooo/SimpleReminders/commit/5634d3153627588232c0c8d4d253b7e4262db110))
+* The window shows three columns: the list, the title with its note or checklist, and When with Alert ([5634d31](https://github.com/miyankooo/SimpleReminders/commit/5634d3153627588232c0c8d4d253b7e4262db110))
+
+
+### Bug Fixes
+
+* Checklist rows span the same width as the note field ([5634d31](https://github.com/miyankooo/SimpleReminders/commit/5634d3153627588232c0c8d4d253b7e4262db110))
+
 ## [2.2.0](https://github.com/miyankooo/SimpleReminders/compare/v2.1.0...v2.2.0) (2026-12-04)
 
 
