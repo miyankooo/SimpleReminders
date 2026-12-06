@@ -496,17 +496,18 @@ local function CreateDialog(name, title, width, parent, position)
     return dialog
 end
 
--- Laid out like Blizzard's macro window (Blizzard_MacroUI.xml): the reminders on the left, the picked one in
--- full on the right, Delete in the bar's bottom-left corner and New Reminder in its bottom-right. Two equal
--- columns; the outer width carries Blizzard's 4/-6 inset offsets, so it is 674.
+-- Laid out like Blizzard's macro window (Blizzard_MacroUI.xml), in three equal columns a gap apart: the reminders on
+-- the left, the picked one's title with its note or checklist in the middle, its When and Alert settings on the right.
+-- Delete takes the bar's bottom-left corner and New Reminder its bottom-right. The outer width carries Blizzard's 4/-6
+-- inset offsets, so it is 1010.
 local COLUMN_W = 328
-local PANEL_W = PANEL_INSET_LEFT_OFFSET + 2 * COLUMN_W + GAP - PANEL_INSET_RIGHT_OFFSET
+local PANEL_W = PANEL_INSET_LEFT_OFFSET + 3 * COLUMN_W + 2 * GAP - PANEL_INSET_RIGHT_OFFSET
 
--- The detail's inner width, and the list's width left of its scroll gutter.
+-- A column's padded inner width, and the list's width left of its scroll gutter.
 local BODY_W = COLUMN_W - 2 * PADDING
 local LIST_W = COLUMN_W - PADDING - SCROLL_GUTTER
 
--- The detail from the top: the title, the Note and Checklist radios, then the note or the checklist down to When.
+-- The middle column from the top: the title, the Note and Checklist radios, then the note or the checklist to the bottom.
 local CONTENT_TOP = 2 * (ROW + GAP)
 
 -- The When dropdown takes the width of a bar button; countdown units and clock pickers sit on the grid.
@@ -530,17 +531,18 @@ local PREVIEW_H = 32
 -- When's body at its tallest, a time of day: trigger, clock dropdowns, options, weekdays and preview.
 local WHEN_CLOCK_H = 3 * (ROW + GAP) + DAYS_H + GAP + PREVIEW_H
 
--- Alert: the outputs in two rows with Test on the first, then Character Specific.
+-- Alert: the outputs in two rows with Test on the first, then Account Wide.
 local ALERT_H = SECTION_BODY_TOP + 2 * (ROW + GAP) + ROW
 
--- The note or checklist keeps at least three checklist rows beside the tallest When, and grows for others.
+-- The note or checklist keeps at least three checklist rows, and the settings column holds When at its tallest
+-- with Alert under it. The taller of the two sets the columns' height.
 local CONTENT_MIN = 3 * ITEM_PITCH
-
-local EDITOR_H = CONTENT_TOP + CONTENT_MIN + SECTION_GAP + SECTION_BODY_TOP + WHEN_CLOCK_H + SECTION_GAP + ALERT_H
+local SETTINGS_H = SECTION_BODY_TOP + WHEN_CLOCK_H + SECTION_GAP + ALERT_H
+local EDITOR_H = math.max(CONTENT_TOP + CONTENT_MIN, SETTINGS_H)
 
 -- The template's attic keeps the columns below the portrait, which hangs 55px down from the top edge
 -- (Mainline/SharedUIPanelTemplates.xml:584). The attic offset (60) is off the grid, so the height snaps up and the
--- extra px fall to the note or checklist.
+-- extra px fall to the columns.
 local PANEL_H = Snap(-PANEL_INSET_ATTIC_OFFSET + 2 * PADDING + EDITOR_H + BAR_H)
 
 local DIALOG_W = 400
@@ -561,7 +563,7 @@ local TEXT = {
     TITLE_HINT = "Title",
     NOTE_HINT = "Add a note",
     ADD_ITEM = "Add an item",
-    COUNT_HINT = "30",
+    COUNT_HINT = "30 or 1d 6h 10m",
     ZONE_HINT = "Stormwind City",
 
     -- The preview line while the value field is empty: what the trigger does.
@@ -590,11 +592,14 @@ local TEXT = {
         alarm = "An orange banner across the screen with the alarm clock chime, a pulsing minimap button and a clickable line in chat. Only you see it.",
     },
     TITLE_TIP = "What the reminder is about. Its alert in chat shows the title as a link that opens it here.",
-    CHARACTER_LABEL = "Character Specific",
-    CHARACTER_TIP = "Keeps the reminder to this character: only it lists the reminder and gets its alert. Unticked, every character on the account has it.",
+    ACCOUNT_LABEL = "Account Wide",
+    ACCOUNT_TIP = "Every character on the account lists the reminder and gets its alert. Unticked, only this character has it.",
+    OFFLINE_LABEL = "Count Offline",
+    OFFLINE_TIP = "Keeps counting down while you are logged out. Unticked, it counts only while you play, on this character or on any character when the reminder is Account Wide.",
     NEVER_FIRES = "Pick a trigger under When first.",
     WHEN_TIP = "What makes the reminder fire. With None it never fires.",
-    COUNT_TIP = "How many units until it fires, such as 30.",
+    COUNT_TIP = "How long until it fires: a number in the unit on the right, such as 30, or the units typed out, such as 1d 6h 10m. Units are s, m, h, d, w and mo.",
+    UNIT_OFF = "The units are typed in the box.",
     UNIT_TIP = "The unit for the countdown: seconds, minutes, hours, days, weeks or months.",
     HOUR_TIP = "The hour it fires.",
     MINUTE_TIP = "The minute it fires.",
@@ -605,22 +610,37 @@ local TEXT = {
     LOCAL_TIME_TIP = "Use your computer's clock instead of the realm clock.",
     MILITARY_TIME_TIP = "Show hours from 00 to 23 instead of 12 hour AM and PM.",
     DAY_TIP = "Fires on this day every week. With no day ticked, it fires once.",
-    NEED_COUNT = "Type a number greater than zero.",
+    NEED_COUNT = "Type a number, or a duration such as 1d 6h 10m.",
 }
+
+-- A stored countdown as the box shows it: a number for the unit dropdown when one unit says it, such as 30 with
+-- Minutes, else every unit typed out, such as 1d 6h 10m.
+local function durationField(seconds)
+    if not seconds or seconds <= 0 then return "", ns.DEFAULT_TIME_UNIT end
+    local text = Time.FormatDuration(seconds)
+    if text:find(" ", 1, true) then return text, ns.DEFAULT_TIME_UNIT end
+    local count, unit = Time.SplitDuration(seconds)
+    return tostring(count), unit
+end
+
+-- A box holding only digits takes the unit dropdown's unit. Anything else carries its own units.
+local function isPlainCount(text)
+    return text:match("^%d+$") ~= nil
+end
 
 -- The picks of a stored reminder. Every day ticks all seven weekdays, and the items are copies, so typing
 -- never writes to the stored list before a save.
 local function picksOf(r)
-    local count, unit = Time.SplitDuration(r.kind == "timer" and r.seconds or nil)
+    local countText, unit = durationField(r.kind == "timer" and r.seconds or nil)
     local realm = r.kind == "clock" and r.realm or ns.DefaultRealm()
     local defaultHour, defaultMinute = Time.NextWholeHour(realm)
     local picks = {
         kind = r.kind, output = r.output, body = r.body,
-        count = count, unit = unit,
+        countText = countText, unit = unit,
         hour = r.kind == "clock" and r.hour or defaultHour,
         minute = r.kind == "clock" and r.minute or defaultMinute,
         realm = realm, rep = false, days = {}, items = {},
-        character = r.character ~= nil,
+        account = r.character == nil, offline = r.kind == "timer" and r.offline == true,
     }
     if r.kind == "clock" then
         for _, wday in ipairs(ns.WEEK_ORDER) do
@@ -708,28 +728,39 @@ local function createRadioRow(slot, keys, labels, tips, whyOff)
     return radios
 end
 
--- The template's Inset becomes the left column and a plain frame the right one, one gap apart on
--- Blizzard's own inset offsets. The window's brown panel spans both, and the gold divider stood on end
--- splits them in the middle of the gap, as high as the padded content.
+-- The gold divider stood on end in the middle of the gap right of a column, as high as the padded content.
+local function placeDivider(background, column)
+    local divider = CreateVerticalDivider(background)
+    divider:SetPoint("TOP", column, "TOPRIGHT", GAP / 2, -PADDING)
+    divider:SetPoint("BOTTOM", column, "BOTTOMRIGHT", GAP / 2, PADDING)
+    return divider
+end
+
+-- The template's Inset becomes the left column and plain frames the middle and right ones, a gap apart on
+-- Blizzard's own inset offsets. The window's brown panel spans all three, with a divider in each gap. The
+-- second divider is returned, so it can hide while the middle and right columns share one empty line.
 local function createColumns(frame)
     local left = frame.Inset
     left:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", PANEL_INSET_LEFT_OFFSET + COLUMN_W, BAR_H)
 
+    local middle = CreateFrame("Frame", nil, frame)
+    middle:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
+    middle:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", GAP + COLUMN_W, 0)
+
     local right = CreateFrame("Frame", nil, frame)
-    right:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
+    right:SetPoint("TOPLEFT", middle, "TOPRIGHT", GAP, 0)
     right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", PANEL_INSET_RIGHT_OFFSET, BAR_H)
 
     local background = frame.Background
     background:ClearAllPoints()
     background:SetPoint("TOPLEFT", left)
     background:SetPoint("BOTTOMRIGHT", right)
-    local divider = CreateVerticalDivider(background)
-    divider:SetPoint("TOP", left, "TOPRIGHT", GAP / 2, -PADDING)
-    divider:SetPoint("BOTTOM", left, "BOTTOMRIGHT", GAP / 2, PADDING)
-    return left, right
+    placeDivider(background, left)
+    local settingsDivider = placeDivider(background, middle)
+    return left, middle, right, settingsDivider
 end
 
--- Search box above the left list and one short help line above the right column, centred on the attic.
+-- Search box above the left list and one short help line above the middle and right columns, centred on the attic.
 local function createAttic(frame)
     local atticMiddle = (PANEL_INSET_TOP_OFFSET + PANEL_INSET_ATTIC_OFFSET) / 2
     local searchBox = CreateSearchBox(frame)
@@ -754,8 +785,8 @@ local function fillRowTooltip(tooltip, r)
         GameTooltip_AddColoredDoubleLine(tooltip, "When", when:sub(1, 1):upper() .. when:sub(2), NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
         GameTooltip_AddColoredDoubleLine(tooltip, "Alert", ns.OUTPUT_LABELS[r.output], NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
     end
-    if r.character ~= nil then
-        GameTooltip_AddColoredDoubleLine(tooltip, "Scope", TEXT.CHARACTER_LABEL, NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
+    if r.character == nil then
+        GameTooltip_AddColoredDoubleLine(tooltip, "Scope", TEXT.ACCOUNT_LABEL, NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
     end
     if r.body == "note" and ns.trim(r.note) ~= "" then
         GameTooltip_AddBlankLineToTooltip(tooltip)
@@ -1036,27 +1067,30 @@ local function attachSuggestions(box, matches, pick)
     end
 end
 
--- When, a section break above Alert: the trigger dropdown with its controls, the trigger's own options,
+-- When, at the top of the settings column: the trigger dropdown with its controls, the trigger's own options,
 -- the weekdays of a time of day and the preview line, last, so a one-line preview leaves its spare line
--- at the section's end.
-local function createWhen(editor, alert)
-    local when = CreateSection(editor, "When")
-    when:SetPoint("BOTTOMLEFT", alert, "TOPLEFT", 0, SECTION_GAP)
-    when:SetPoint("BOTTOMRIGHT", alert, "TOPRIGHT", 0, SECTION_GAP)
+-- at the section's end. Its height follows the trigger, and Alert stacks under it.
+local function createWhen(settings)
+    local when = CreateSection(settings, "When")
+    when:SetPoint("TOPLEFT")
+    when:SetPoint("TOPRIGHT")
     local body = when.body
 
     when.kindDropdown = CreateDropdown(body, KIND_W)
     when.kindDropdown:SetPoint("LEFT", body, "TOPLEFT", 0, -ROW / 2)
     hookTip(when.kindDropdown, "When", TEXT.WHEN_TIP)
 
-    when.unitDropdown = CreateDropdown(body, UNIT_W)
-    when.unitDropdown:SetPoint("RIGHT", body, "TOPRIGHT", 0, -ROW / 2)
-    hookTip(when.unitDropdown, "Unit", TEXT.UNIT_TIP)
+    -- A countdown's own line under the trigger, as Time of Day's pickers: the box across the column, the unit
+    -- dropdown on its right edge. The box takes a number for the unit or a whole duration such as 1d 6h 10m, and the
+    -- dropdown greys out while the box carries its own units.
+    local durationSlot = createSlot(body, ROW)
+    when.unitDropdown = CreateDropdown(durationSlot, UNIT_W)
+    when.unitDropdown:SetPoint("RIGHT")
+    hookTip(when.unitDropdown, "Unit", TEXT.UNIT_TIP, TEXT.UNIT_OFF)
 
-    when.countBox = CreateHintBox(body, TEXT.COUNT_HINT)
-    when.countBox:SetNumeric(true)
-    when.countBox:SetMaxLetters(4)
-    when.countBox:SetPoint("LEFT", when.kindDropdown, "RIGHT", DROPDOWN_ART + GAP + INPUT_CAP, 0)
+    when.countBox = CreateHintBox(durationSlot, TEXT.COUNT_HINT)
+    when.countBox:SetMaxLetters(32)
+    when.countBox:SetPoint("LEFT", INPUT_CAP, 0)
     when.countBox:SetPoint("RIGHT", when.unitDropdown, "LEFT", -(GAP + INPUT_CAP), 0)
     hookTip(when.countBox, ns.KIND_LABELS.timer, TEXT.COUNT_TIP)
 
@@ -1084,6 +1118,9 @@ local function createWhen(editor, alert)
     local optionSlot = createSlot(body, ROW)
     when.timerRepeat = createCheck(optionSlot, "Repeat", TEXT.TIMER_REPEAT_TIP)
     when.timerRepeat:SetPoint("LEFT")
+    local offlineX = math.ceil((ROW + TIGHT + when.timerRepeat.Text:GetStringWidth() + PADDING) / 8) * 8
+    when.offlineCheck = createCheck(optionSlot, TEXT.OFFLINE_LABEL, TEXT.OFFLINE_TIP)
+    when.offlineCheck:SetPoint("LEFT", optionSlot, "LEFT", offlineX, 0)
     when.restartButton = CreateButton(optionSlot, "Restart")
     when.restartButton:SetPoint("RIGHT")
     hookTip(when.restartButton, "Restart", "Starts the countdown again from now.", "Type a countdown first.")
@@ -1126,16 +1163,20 @@ local function createWhen(editor, alert)
     when.preview:SetJustifyV("TOP")
     when.preview:SetWordWrap(true)
 
-    -- The trigger decides which fields show. Countdown has a number box, unit dropdown and Repeat;
+    -- The trigger decides which fields show. Countdown has a duration line with its box and unit dropdown, then
+    -- Repeat, Count Offline and Restart;
     -- Time of Day has Hour, Minute, AM/PM (when 24 Hour Mode is off), Use Local Time, 24 Hour Mode
     -- and the weekdays; Zone has a free-entry box with suggestions, Every Time and Current Zone.
     function when:Layout(kind)
         local isNone, isTimer, isClock, isZone = kind == "none", kind == "timer", kind == "clock", kind == "zone"
-        self.countBox:SetShown(isTimer)
-        self.unitDropdown:SetShown(isTimer)
         self.zoneBox:SetShown(isZone)
         if not isZone then hideSuggestions(self.zoneBox) end
         local top = ROW + GAP
+        durationSlot:SetShown(isTimer)
+        if isTimer then
+            placeSlot(durationSlot, body, top)
+            top = top + ROW + GAP
+        end
         clockSlot:SetShown(isClock)
         if isClock then
             placeSlot(clockSlot, body, top)
@@ -1146,6 +1187,7 @@ local function createWhen(editor, alert)
         if not isNone then
             placeSlot(optionSlot, body, top)
             self.timerRepeat:SetShown(isTimer)
+            self.offlineCheck:SetShown(isTimer)
             self.restartButton:SetShown(isTimer)
             self.localCheck:SetShown(isClock)
             self.militaryCheck:SetShown(isClock)
@@ -1167,13 +1209,13 @@ local function createWhen(editor, alert)
     return when
 end
 
--- Alert, held to the detail's bottom: the outputs in two rows with Test on the first, then Character Specific.
+-- Alert, a section break under When: the outputs in two rows with Test on the first, then Account Wide.
 -- The outputs and Test grey out while the reminder never fires, as Blizzard's Settings grey a row that does
 -- not apply, so nothing moves. Column two starts on the grid past the wider column-one label.
-local function createAlert(editor)
-    local alert = CreateSection(editor, "Alert")
-    alert:SetPoint("BOTTOMLEFT")
-    alert:SetPoint("BOTTOMRIGHT")
+local function createAlert(settings, when)
+    local alert = CreateSection(settings, "Alert")
+    alert:SetPoint("TOPLEFT", when, "BOTTOMLEFT", 0, -SECTION_GAP)
+    alert:SetPoint("TOPRIGHT", when, "BOTTOMRIGHT", 0, -SECTION_GAP)
     alert:SetHeight(ALERT_H)
     local body = alert.body
 
@@ -1197,8 +1239,8 @@ local function createAlert(editor)
     alert.testButton:SetPoint("TOPRIGHT")
     hookTip(alert.testButton, "Test", "Shows the alert once now, the way it arrives.", TEXT.NEVER_FIRES)
 
-    alert.characterCheck = createCheck(body, TEXT.CHARACTER_LABEL, TEXT.CHARACTER_TIP)
-    alert.characterCheck:SetPoint("TOPLEFT", 0, -2 * (ROW + GAP))
+    alert.accountCheck = createCheck(body, TEXT.ACCOUNT_LABEL, TEXT.ACCOUNT_TIP)
+    alert.accountCheck:SetPoint("TOPLEFT", 0, -2 * (ROW + GAP))
 
     function alert:SetFires(fires)
         for _, radio in pairs(self.outputRadios) do
@@ -1214,7 +1256,7 @@ end
 
 local function buildPanel()
     local frame = CreateWindow("SimpleRemindersFrame", ns.title, ns.ICON, PANEL_W, PANEL_H, SimpleRemindersDB.window)
-    local left, right = createColumns(frame)
+    local left, middle, right, settingsDivider = createColumns(frame)
     local searchBox = createAttic(frame)
 
     -- selected is the stored reminder the detail shows, nil while it shows none. The form holds its picks;
@@ -1239,11 +1281,18 @@ local function buildPanel()
         end)
     end
 
-    -- The detail spans the right column inside its padding, and says what to do while no reminder is picked.
-    local editor = CreateFrame("Frame", nil, right)
+    -- The picked reminder fills the middle column inside its padding and its settings the right one. While none is
+    -- picked, one line across both says what to do.
+    local editor = CreateFrame("Frame", nil, middle)
     editor:SetPoint("TOPLEFT", PADDING, -PADDING)
     editor:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
-    local emptyEditor = CreateEmptyState(right)
+    local settings = CreateFrame("Frame", nil, right)
+    settings:SetPoint("TOPLEFT", PADDING, -PADDING)
+    settings:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
+    local emptyEditor = CreateEmptyState(middle)
+    emptyEditor:ClearAllPoints()
+    emptyEditor:SetPoint("LEFT", middle, "LEFT", PADDING, 0)
+    emptyEditor:SetPoint("RIGHT", right, "RIGHT", -PADDING, 0)
 
     -- The title, the edit box's art inset by its cap on both sides.
     local titleBox = CreateHintBox(editor, TEXT.TITLE_HINT)
@@ -1260,21 +1309,24 @@ local function buildPanel()
     resetButton:SetPoint("RIGHT")
     hookTip(resetButton, "Reset", "Unticks every item on this checklist.", "No items are ticked.")
 
-    -- Alert at the detail's bottom and When above it; the note or checklist fills the space above When down to a
-    -- section break, so it grows while the trigger needs fewer fields.
-    local alert = createAlert(editor)
-    local outputRadios, characterCheck = alert.outputRadios, alert.characterCheck
-    local when = createWhen(editor, alert)
+    -- When at the top of the settings column and Alert under it.
+    local when = createWhen(settings)
+    local alert = createAlert(settings, when)
+    local outputRadios, accountCheck = alert.outputRadios, alert.accountCheck
     local preview = when.preview
 
+    -- The note or the checklist fills the middle column under the radios, both across its full width.
     local note = CreateNoteBox(editor, TEXT.NOTE_HINT, BODY_W - 2 * INPUT_CAP, ns.MAX_LETTERS)
     note:SetPoint("TOPLEFT", INPUT_CAP, -(CONTENT_TOP + INPUT_CAP))
-    note:SetPoint("BOTTOMRIGHT", when, "TOPRIGHT", -INPUT_CAP, SECTION_GAP + INPUT_CAP)
+    note:SetPoint("BOTTOMRIGHT", -INPUT_CAP, INPUT_CAP)
 
+    -- The checklist's rows end where the note's border does. Its scroll bar, 6 out and 8 wide
+    -- (SCROLL_FRAME_SCROLL_BAR_OFFSET_LEFT, Mainline/ScrollDefine.lua), takes the column's 16 px right padding as its
+    -- gutter and shows only once the items overflow.
     local checklist = CreateScroll(editor)
     checklist:SetPoint("TOPLEFT", 0, -CONTENT_TOP)
-    checklist:SetPoint("BOTTOMRIGHT", when, "TOPRIGHT", -SCROLL_GUTTER, SECTION_GAP)
-    checklist.content:SetWidth(BODY_W - SCROLL_GUTTER)
+    checklist:SetPoint("BOTTOMRIGHT")
+    checklist.content:SetWidth(BODY_W)
     local dropLine = checklist.content:CreateTexture(nil, "OVERLAY")
     dropLine:SetAtlas("Options_HorizontalDivider", true)
     dropLine:SetPoint("LEFT")
@@ -1299,9 +1351,14 @@ local function buildPanel()
         if form.kind == "timer" then
             local value = ns.trim(when.countBox:GetText())
             if value == "" then return nil end
-            local count = tonumber(value)
-            if not count or count <= 0 then return nil, TEXT.NEED_COUNT end
-            spec.seconds = count * (ns.TIME_UNIT_SECONDS[form.unit] or 60)
+            local seconds
+            if isPlainCount(value) then
+                seconds = tonumber(value) * (ns.TIME_UNIT_SECONDS[form.unit] or 60)
+            else
+                seconds = Time.ParseDuration(value)
+            end
+            if not seconds or seconds <= 0 then return nil, TEXT.NEED_COUNT end
+            spec.seconds = seconds
         elseif form.kind == "clock" then
             spec.hour, spec.minute = form.hour, form.minute
             spec.realm = form.realm
@@ -1326,7 +1383,8 @@ local function buildPanel()
         spec.body = form.body
         spec.note = note.EditBox:GetText()
         spec.items = form.items
-        spec.character = form.character and ns.character or nil
+        spec.character = not form.account and ns.character or nil
+        spec.offline = form.offline
         Reminders.Update(selected, spec)
     end
 
@@ -1341,6 +1399,8 @@ local function buildPanel()
             preview:SetText(GRAY_FONT_COLOR:WrapTextInColorCode(TEXT.PREVIEW_HINTS[form.kind]))
         end
         when.restartButton:SetEnabled(selected ~= nil and selected.kind == "timer" and selected.due ~= nil)
+        local count = ns.trim(when.countBox:GetText())
+        when.unitDropdown:SetEnabled(count == "" or isPlainCount(count))
     end
 
     local function refreshReset()
@@ -1476,8 +1536,9 @@ local function buildPanel()
         for body, radio in pairs(bodyRadios) do radio:SetChecked(body == form.body) end
         for output, radio in pairs(outputRadios) do radio:SetChecked(output == form.output) end
         alert:SetFires(form.kind ~= "none")
-        characterCheck:SetChecked(form.character)
+        accountCheck:SetChecked(form.account)
         when.timerRepeat:SetChecked(form.rep)
+        when.offlineCheck:SetChecked(form.offline)
         when.zoneRepeat:SetChecked(form.rep)
         when.localCheck:SetChecked(not form.realm)
         when.militaryCheck:SetChecked(ns.Use24Hour())
@@ -1492,6 +1553,8 @@ local function buildPanel()
     -- The detail shows while a reminder is picked, the empty line otherwise, and the picked row is lit.
     local function refreshMode()
         editor:SetShown(selected ~= nil)
+        settings:SetShown(selected ~= nil)
+        settingsDivider:SetShown(selected ~= nil)
         emptyEditor:SetShown(selected == nil)
         emptyEditor:SetText(#Reminders.Sorted() == 0 and TEXT.EMPTY_FIRST or TEXT.EMPTY_PICK)
         deleteButton:SetEnabled(selected ~= nil)
@@ -1639,7 +1702,7 @@ local function buildPanel()
         form = picksOf(r)
         titleBox:SetText(r.title)
         note.EditBox:SetText(r.note)
-        when.countBox:SetText(form.count and tostring(form.count) or "")
+        when.countBox:SetText(form.countText)
         when.zoneBox:SetText(r.kind == "zone" and r.zone or "")
         titleBox:SetCursorPosition(0)
         when.countBox:SetCursorPosition(0)
@@ -1665,12 +1728,12 @@ local function buildPanel()
         self:Select(r)
     end
 
-    -- Adds a reminder without a trigger and puts the keyboard in its title. An empty one already picked is
-    -- used as it is.
+    -- Adds a reminder without a trigger, kept to this character, and puts the keyboard in its title. An empty one
+    -- already picked is used as it is.
     function frame:NewReminder()
         retireTip()
         if not (selected and isEmpty(selected)) then
-            self:Select(Reminders.Add({ title = "", kind = "none", output = ns.DEFAULT_OUTPUT }))
+            self:Select(Reminders.Add({ title = "", kind = "none", output = ns.DEFAULT_OUTPUT, character = ns.character }))
         end
         titleBox:SetFocus()
     end
@@ -1693,7 +1756,7 @@ local function buildPanel()
     -- A trigger change resets the trigger's own fields.
     local function setKind(kind)
         if form.kind ~= kind then
-            form.kind, form.rep, form.days = kind, false, {}
+            form.kind, form.rep, form.days, form.offline = kind, false, {}, false
             if kind == "timer" then
                 form.unit = ns.DEFAULT_TIME_UNIT
                 when.countBox:SetText("")
@@ -1803,8 +1866,13 @@ local function buildPanel()
         end)
     end
 
-    characterCheck:SetScript("OnClick", function(check)
-        form.character = check:GetChecked()
+    accountCheck:SetScript("OnClick", function(check)
+        form.account = check:GetChecked()
+        commit()
+    end)
+
+    when.offlineCheck:SetScript("OnClick", function(check)
+        form.offline = check:GetChecked()
         commit()
     end)
 

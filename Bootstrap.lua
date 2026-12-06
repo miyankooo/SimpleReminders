@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- Loads last, so every Core and UI file has registered itself. The saved variables arrive with
 -- ADDON_LOADED, and a missing table marks the account's first run, which the welcome line reads at
--- login. Reminders are account-wide unless one is kept to a single character.
+-- login. A reminder is kept to the character that made it unless it is Account Wide.
 EventUtil.ContinueOnAddOnLoaded(addonName, function()
     ns.firstRun = SimpleRemindersDB == nil
     SimpleRemindersDB = SimpleRemindersDB or {}

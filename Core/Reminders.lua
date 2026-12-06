@@ -18,8 +18,8 @@ local function list()
     return SimpleRemindersDB.reminders
 end
 
--- A reminder is account-wide, or kept to the character whose GUID it holds, which alone sees it and
--- is alerted by it.
+-- A reminder is kept to the character whose GUID it holds, which alone sees it and is alerted by it,
+-- or account wide without one.
 local function mine(r)
     return r.character == nil or r.character == ns.character
 end
@@ -270,6 +270,7 @@ local function check(r)
     end
     r.rep = normalizeRep(r)
     r.output = DELIVER[r.output] and r.output or ns.DEFAULT_OUTPUT
+    r.offline = r.offline == true
     return r
 end
 
@@ -282,7 +283,7 @@ function Reminders.Plan(spec, now)
 end
 
 -- Everything an edit may change. id and due stay with the stored reminder.
-local FIELDS = { "kind", "title", "body", "note", "items", "output", "rep", "seconds", "hour", "minute", "realm", "zone", "character" }
+local FIELDS = { "kind", "title", "body", "note", "items", "output", "rep", "seconds", "hour", "minute", "realm", "zone", "character", "offline" }
 
 -- Rewrites a stored reminder in place, so it keeps its id and its place in the list. A countdown
 -- keeps running unless its length or trigger changed. A time of day is rescheduled from its new
@@ -412,7 +413,7 @@ local function onLink(_, link)
 end
 
 -- Reminders saved before titles had one text, which becomes the title. Unknown outputs fall back
--- to the default.
+-- to the default. Countdowns saved before Count Offline kept counting while logged out, and still do.
 local function migrate(r)
     if r.text then r.title, r.text = r.text, nil end
     r.title = r.title or ""
@@ -421,16 +422,36 @@ local function migrate(r)
     r.body = r.body or "note"
     if not DELIVER[r.output] then r.output = ns.DEFAULT_OUTPUT end
     r.rep = normalizeRep(r)
+    if r.offline == nil then r.offline = true end
+end
+
+-- A countdown without Count Offline counts only while you play. Logging out stamps the moment it
+-- stopped, and the next login of a character that has it moves its due time on by the time away. A
+-- character's own countdown waits for that character, so it also stops while you play another.
+-- shortcut: a /reload pauses it for the seconds the reload takes.
+local function pause()
+    local now = GetServerTime()
+    for _, r in ipairs(list()) do
+        if r.kind == "timer" and r.due and not r.offline and mine(r) then r.pausedAt = now end
+    end
+end
+
+local function resume(now)
+    for _, r in ipairs(list()) do
+        if r.pausedAt and mine(r) then
+            if r.due then r.due = r.due + math.max(now - r.pausedAt, 0) end
+            r.pausedAt = nil
+        end
+    end
 end
 
 -- Catches up on what came due while logged out. A one-time reminder fires on the first tick. A
 -- repeating one fires too if it came due moments ago, as across a /reload, and otherwise waits for
 -- its next turn. Time of day reminders are rescheduled from their stored time, which follows a
--- realm or DST change since logout.
-local function catchUp()
-    local now = GetServerTime()
+-- realm or DST change since logout. Another character's paused countdown waits for that character.
+local function catchUp(now)
     for _, r in ipairs(list()) do
-        if r.due and r.due <= now then
+        if r.due and r.due <= now and not r.pausedAt then
             if r.rep and r.due < now - ns.MISSED_GRACE then schedule(r, now) end
         elseif r.kind == "clock" then
             r.due = Time.NextClock(r, now)
@@ -446,14 +467,19 @@ local ZONE_EVENTS = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_
 function Reminders.Start()
     ns.character = UnitGUID("player")
     for _, r in ipairs(list()) do migrate(r) end
-    catchUp()
+    local now = GetServerTime()
+    resume(now)
+    catchUp(now)
     EventRegistry:RegisterCallback("SetItemRef", onLink, Reminders)
     local events = CreateFrame("Frame")
     local ticker
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    events:RegisterEvent("PLAYER_LOGOUT")
     FrameUtil.RegisterFrameForEvents(events, ZONE_EVENTS)
     events:SetScript("OnEvent", function(_, event, _, isReloadingUi)
-        if event == "PLAYER_ENTERING_WORLD" then
+        if event == "PLAYER_LOGOUT" then
+            pause()
+        elseif event == "PLAYER_ENTERING_WORLD" then
             ticker = ticker or C_Timer.NewTicker(1, tick)
             checkZones(not isReloadingUi)
         else

@@ -15,6 +15,10 @@ local function setRepeat(rep)
     return function(spec) spec.rep = rep end
 end
 
+local function setFlag(key)
+    return function(spec) spec[key] = true end
+end
+
 -- Weekdays add up, so "monday wednesday" repeats on both.
 local function addDay(wday)
     return function(spec)
@@ -36,6 +40,8 @@ local OPTIONS = {
     ["local"] = setRealm(false),
     ["repeat"] = setRepeat(true),
     daily = setRepeat(true),
+    account = setFlag("account"),
+    offline = setFlag("offline"),
 }
 
 -- Weekday names in the client's language. Latin names also take their first three letters, so
@@ -52,12 +58,19 @@ local USAGE = {
     zone = "/rm zone Stormwind City: <title>",
 }
 
--- Reads the options after the trigger, then the title, and stores the reminder.
+-- Reads the options after the trigger, then the title, and stores the reminder. A reminder is kept to
+-- this character unless account says otherwise.
 local function addFrom(spec, words, i)
     while words[i] and OPTIONS[strlower(words[i])] do
         OPTIONS[strlower(words[i])](spec)
         i = i + 1
     end
+    if spec.offline and spec.kind ~= "timer" then
+        ns.Print("Offline works only with /rm in.")
+        return
+    end
+    spec.character = not spec.account and ns.character or nil
+    spec.account = nil
     if spec.days then
         if spec.kind ~= "clock" then
             ns.Print("Weekdays work only with /rm at.")
@@ -168,8 +181,9 @@ local HELP = "Type /rm to open the window, /rm in 30m <title>, /rm at 20:30 <tit
     .. " to add a reminder, /rm here <title> for the zone you are in, /rm list, /rm edit 2, /rm test 2, /rm remove 2"
     .. " or /rm clear to manage them, /rm intro to see the welcome line and the tip again, /rm minimap to show or"
     .. " hide the minimap button, or /rm help for this list."
-    .. " Options go before the title: whisper, chat, warning or alarm, repeat, and for /rm at realm or local, daily or"
-    .. " weekdays such as monday wednesday."
+    .. " Options go before the title: whisper, chat, warning or alarm, repeat, account for every character on the"
+    .. " account, for /rm in offline to count down while logged out, and for /rm at realm or local, daily or weekdays"
+    .. " such as monday wednesday."
 
 -- A bare /rm toggles the window, the first word picks the command.
 local function handleSlash(msg)

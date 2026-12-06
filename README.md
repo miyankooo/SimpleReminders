@@ -17,12 +17,12 @@ Reminders, to-do lists and notes inside the game, alerting you by countdown, tim
 ## Features
 
 - A title with a note of up to 255 characters, or a drag-to-reorder checklist with one-click Reset
-- Countdowns in seconds, minutes, hours, days, weeks or months, once or repeating, with Restart
+- Countdowns as a number with a unit, or typed out such as `1d 6h 10m`, once or repeating, with Restart, counting while you play or with Count Offline also while you are logged out
 - Time of day with hour, minute and AM/PM or 24 hour mode, on realm or local time, once, every day or on picked weekdays
 - Zone reminders with live suggestions for zones, subzones, dungeons and raids, plus Current Zone (right-click for subzone)
 - Search bar, collapsible Scheduled and Notes groups, row tooltips and right-click actions
 - Click the title in chat, or the pulsing minimap button after a Clock Alarm, to open the reminder
-- Every character sees a reminder, or only one with Character Specific ticked
+- A reminder stays with the character that made it, or reaches every character with Account Wide ticked
 - Changes save as you type
 - The minimap button shows your next five reminders
 
@@ -31,12 +31,12 @@ Reminders, to-do lists and notes inside the game, alerting you by countdown, tim
 1. Type `/rm` or click the minimap button
 2. Click **New Reminder** and type a title
 3. Pick Note or Checklist
-4. Under When, pick Countdown, Time of Day or Zone and set its fields. Tick Repeat, Every Time or the weekdays to repeat it
-5. Under Alert, pick Whisper, Chat, Raid Warning or Clock Alarm. Test shows how the alert arrives
+4. Under When, pick Countdown, Time of Day or Zone and set its fields. Tick Repeat, Every Time or the weekdays to repeat it, and Count Offline to keep a countdown running while you are logged out
+5. Under Alert, pick Whisper, Chat, Raid Warning or Clock Alarm. Test shows how the alert arrives. Tick Account Wide to share the reminder with every character
 
 ## Commands
 
-- `/rm in 1h 30m Check the auction house`
+- `/rm in 1h 30m Check the auction house`, or `/rm in 2d offline account Mail the alt` to count while logged out and reach every character
 - `/rm at 20:30 monday wednesday Raid tonight`
 - `/rm zone Stormwind City: Buy reagents`, or `/rm here <title>` for the zone you are in
 - `/rm list`, `/rm edit 2`, `/rm remove 2` and `/rm clear` manage your reminders
