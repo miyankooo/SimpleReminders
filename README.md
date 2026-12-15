@@ -4,15 +4,15 @@
 
 Reminders, to-do lists and notes inside the game, alerting you by countdown, time of day or zone.
 
-- **Write** a note or a checklist
-- **Set** when it fires: countdown, time of day or zone
-- **Get** a whisper, chat line, raid warning or clock alarm with a clickable title
+- Write a note or a checklist
+- Set when it fires: countdown, time of day or zone
+- Get a whisper, chat line, raid warning or clock alarm with a clickable title
 
 ## Why use it
 
-- **Stays in the game.** Alerts show in chat or on screen, and only you see them.
-- **Notes and to-do lists too.** A reminder without a trigger stays on your list.
-- **Never missed.** A one-time reminder you missed fires at login.
+- Stays in the game. Alerts show in chat or on screen, and only you see them.
+- Notes and to-do lists too. A reminder without a trigger stays on your list.
+- Never missed. A one-time reminder you missed fires at login.
 
 ## Features
 
@@ -29,7 +29,7 @@ Reminders, to-do lists and notes inside the game, alerting you by countdown, tim
 ## Quick start
 
 1. Type `/rm` or click the minimap button
-2. Click **New Reminder** and type a title
+2. Click New Reminder and type a title
 3. Pick Note or Checklist
 4. Under When, pick Countdown, Time of Day or Zone and set its fields. Tick Repeat, Every Time or the weekdays to repeat it, and Count Offline to keep a countdown running while you are logged out
 5. Under Alert, pick Whisper, Chat, Raid Warning or Clock Alarm. Test shows how the alert arrives. Tick Account Wide to share the reminder with every character
