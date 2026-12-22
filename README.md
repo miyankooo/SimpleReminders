@@ -1,40 +1,41 @@
 # Simple Reminders
 
-Reminders, to-do lists and notes inside the game, alerting you by countdown, time of day or zone.
+Reminders, to-do lists and notes inside the game, with alerts by countdown, time of day or zone.
 
 - Write a note or a checklist
 - Set when it fires: countdown, time of day or zone
-- Get a whisper, chat line, raid warning or clock alarm with a clickable title
+- Get a whisper, chat line, raid warning or clock alarm
 
 ## Why use it
 
-- Stays in the game. Alerts show in chat or on screen, and only you see them.
-- Notes and to-do lists too. A reminder without a trigger stays on your list.
+- Stays in the game. No second app or paper notes while you play.
 - Never missed. A one-time reminder you missed fires at login.
+- Only for you. Nobody else sees your alerts.
 
 ## Features
 
-- A title with a note of up to 255 characters, or a drag-to-reorder checklist with one-click Reset
-- Countdowns as a number with a unit, or typed out such as `1d 6h 10m`, once or repeating, with Restart, counting while you play or with Count Offline also while you are logged out
-- Time of day with hour, minute and AM/PM or 24 hour mode, on realm or local time, once, every day or on picked weekdays
-- Zone reminders with live suggestions for zones, subzones, dungeons and raids, plus Current Zone (right-click for subzone)
-- Search bar, collapsible Scheduled and Notes groups, row tooltips and right-click actions
-- Click the title in chat, or the pulsing minimap button after a Clock Alarm, to open the reminder
-- A reminder stays with the character that made it, or reaches every character with Account Wide ticked
-- Changes save as you type
-- The minimap button shows your next five reminders
+- Countdowns such as `1d 6h 10m`, once or repeating, that can keep running while you are logged out
+- Time of day in realm or local time, once, every day or on the weekdays you pick
+- Zone reminders for zones, subzones, dungeons and raids
+- Checklists you can reorder by dragging and reset in one click
+- Reminders for one character or for all of them
+- A minimap button that shows your next five reminders
 
 ## Quick start
 
 1. Type `/rm` or click the minimap button
 2. Click New Reminder and type a title
 3. Pick Note or Checklist
-4. Under When, pick Countdown, Time of Day or Zone and set its fields. Tick Repeat, Every Time or the weekdays to repeat it, and Count Offline to keep a countdown running while you are logged out
-5. Under Alert, pick Whisper, Chat, Raid Warning or Clock Alarm. Test shows how the alert arrives. Tick Account Wide to share the reminder with every character
+4. Under When, pick Countdown, Time of Day or Zone
+5. Under Alert, pick Whisper, Chat, Raid Warning or Clock Alarm, and press Test to try it
 
-## Commands
+## Good to know
 
-- `/rm in 1h 30m Check the auction house`, or `/rm in 2d offline account Mail the alt` to count while logged out and reach every character
-- `/rm at 20:30 monday wednesday Raid tonight`
-- `/rm zone Stormwind City: Buy reagents`, or `/rm here <title>` for the zone you are in
-- `/rm list`, `/rm edit 2`, `/rm remove 2` and `/rm clear` manage your reminders
+- A reminder without a time or zone stays on your list as a note
+- Tick Count Offline to keep a countdown running while you are logged out
+- Tick Account Wide to share a reminder with every character
+- Click the title in chat to open the reminder
+- `/rm in 1h 30m Check the auction house` sets a countdown from chat
+- `/rm at 20:30 monday wednesday Raid tonight` sets a time of day
+- `/rm zone Stormwind City: Buy reagents` sets a zone
+- `/rm help` lists the commands
