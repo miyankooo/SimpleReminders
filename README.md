@@ -1,5 +1,3 @@
-<img src="https://raw.githubusercontent.com/miyankooo/SimpleReminders/main/.github/icon.png" width="64" height="64" alt="">
-
 # Simple Reminders
 
 Reminders, to-do lists and notes inside the game, alerting you by countdown, time of day or zone.
