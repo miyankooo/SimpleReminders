@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/miyankooo/SimpleReminders/compare/v2.3.0...v2.4.0) (2027-01-01)
+
+
+### Features
+
+* the window has two dark panels like the Auction House, without the help lines on top ([abf607a](https://github.com/miyankooo/SimpleReminders/commit/abf607a4048057b77634412b86ca57a2d3c7cace))
+
 ## [2.3.0](https://github.com/miyankooo/SimpleReminders/compare/v2.2.0...v2.3.0) (2026-12-06)
 
 
