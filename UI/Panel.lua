@@ -156,15 +156,6 @@ local function CreateRemoveButton(parent)
     return button
 end
 
--- The gold Settings divider stood on end, to split the brown panel into columns. SetClampedTextureRotation turns it
--- a quarter and swaps its size (Blizzard_SharedXMLBase/TextureUtil.lua). The caller anchors its top and bottom.
-local function CreateVerticalDivider(parent)
-    local divider = parent:CreateTexture(nil, "ARTWORK")
-    divider:SetAtlas("Options_HorizontalDivider", true)
-    SetClampedTextureRotation(divider, 90)
-    return divider
-end
-
 -- A window section, the way Blizzard's Settings panel heads one: a gold heading, its divider a tight step under it
 -- (Blizzard_SettingsList.xml, AddonList.xml), the body a tight step under that. The caller sets the height to
 -- SECTION_BODY_TOP plus the body's height.
@@ -271,6 +262,7 @@ local function CreateListRow(parent, textWidth, fillRowTooltip)
     row.name:SetPoint("TOPLEFT", LIST_INDENT, -ROW_PAD)
     row.name:SetWidth(textWidth)
     row.name:SetWordWrap(true)
+    row.name:SetSpacing(4)
     row.detail = CreateText(row, GameFontDisable, "OVERLAY")
     row.detail:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -TIGHT)
     row.detail:SetWidth(textWidth)
@@ -305,6 +297,7 @@ local function CreateEmptyState(parent, text)
     empty:SetPoint("LEFT", 16, 0)
     empty:SetPoint("RIGHT", -16, 0)
     empty:SetJustifyH("CENTER")
+    empty:SetSpacing(4)
     empty:SetText(text or "")
     return empty
 end
@@ -346,8 +339,19 @@ local function AttachTip(target, text, targetPoint, relativeRegion)
     return ShowTip, Retire
 end
 
--- The collections panel's ornaments, which a tool window leaves out.
-local BACKGROUND_CORNERS = { "BGCornerTopLeft", "BGCornerTopRight", "BGCornerBottomLeft", "BGCornerBottomRight" }
+-- The Auction House's dark panel over an inset's marble, stretched as Blizzard stretches it behind its own lists.
+local function DarkenInset(inset)
+    inset.Bg:SetHorizTile(false)
+    inset.Bg:SetVertTile(false)
+    inset.Bg:SetAtlas("auctionhouse-background-index")
+end
+
+-- A second panel or a status box, the window's own inset again.
+local function CreateInset(parent)
+    local inset = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
+    DarkenInset(inset)
+    return inset
+end
 
 -- Restores a saved position, or centres the frame.
 local function RestorePosition(frame, position)
@@ -381,19 +385,11 @@ local function MakeMovable(frame, name, strata, position)
     tinsert(UISpecialFrames, name)
 end
 
--- A tool window on ButtonFrameTemplate: portrait, title, close button, inset, attic and button bar come from the
--- template. The wardrobe's brown panel (CollectionsBackgroundTemplate, Mainline/SharedCollectionTemplates.xml) takes
--- the inset's place without its corner ornaments; Inset stays the content parent and draws nothing.
+-- A tool window on ButtonFrameTemplate, which brings the portrait, title, close button, inset, attic and button bar.
 local function CreateWindow(name, title, icon, width, height, position)
     local frame = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
     frame:SetSize(width, height)
-    frame.Inset.Bg:Hide()
-    frame.Inset.NineSlice:Hide()
-    local background = CreateFrame("Frame", nil, frame, "CollectionsBackgroundTemplate")
-    background:ClearAllPoints()
-    background:SetAllPoints(frame.Inset)
-    for _, corner in ipairs(BACKGROUND_CORNERS) do background[corner]:Hide() end
-    frame.Background = background
+    DarkenInset(frame.Inset)
     frame:SetTitle(title)
     frame:SetPortraitToAsset(icon)
 
@@ -463,6 +459,7 @@ local function CreateDialog(name, title, width, parent, position)
         local line = CreateText(self, fontObject)
         line:SetWidth(self.contentWidth)
         line:SetWordWrap(true)
+        line:SetSpacing(4)
         line:SetText(text or "")
         local _, lineHeight = fontObject:GetFont()
         local height = math.ceil(math.max(line:GetStringHeight(), lineHeight))
@@ -550,7 +547,6 @@ local DIALOG_W = 400
 -- The window's player-facing text, kept in one table: as separate locals the panel builder would pass Lua 5.1's
 -- limit of 60 upvalues per function, and the client refuses to load the file.
 local TEXT = {
-    ATTIC = "Changes save as you type.",
     EMPTY_LIST = "No reminders yet.",
     EMPTY_SEARCH = "No matching reminders.",
     EMPTY_FIRST = "Click New Reminder to add your first reminder.",
@@ -728,52 +724,34 @@ local function createRadioRow(slot, keys, labels, tips, whyOff)
     return radios
 end
 
--- The gold divider stood on end in the middle of the gap right of a column, as high as the padded content.
-local function placeDivider(background, column)
-    local divider = CreateVerticalDivider(background)
-    divider:SetPoint("TOP", column, "TOPRIGHT", GAP / 2, -PADDING)
-    divider:SetPoint("BOTTOM", column, "BOTTOMRIGHT", GAP / 2, PADDING)
-    return divider
-end
-
--- The template's Inset becomes the left column and plain frames the middle and right ones, a gap apart on
--- Blizzard's own inset offsets. The window's brown panel spans all three, with a divider in each gap. The
--- second divider is returned, so it can hide while the middle and right columns share one empty line.
+-- The template's Inset becomes the list's panel and a second inset the reminder's, a gap apart as in the Auction House. The
+-- second one holds the middle and right columns.
 local function createColumns(frame)
     local left = frame.Inset
     left:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", PANEL_INSET_LEFT_OFFSET + COLUMN_W, BAR_H)
 
-    local middle = CreateFrame("Frame", nil, frame)
-    middle:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
-    middle:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", GAP + COLUMN_W, 0)
+    local detail = CreateInset(frame)
+    detail:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
+    detail:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", PANEL_INSET_RIGHT_OFFSET, BAR_H)
 
-    local right = CreateFrame("Frame", nil, frame)
+    local middle = CreateFrame("Frame", nil, detail)
+    middle:SetPoint("TOPLEFT")
+    middle:SetPoint("BOTTOMRIGHT", detail, "BOTTOMLEFT", COLUMN_W, 0)
+
+    local right = CreateFrame("Frame", nil, detail)
     right:SetPoint("TOPLEFT", middle, "TOPRIGHT", GAP, 0)
-    right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", PANEL_INSET_RIGHT_OFFSET, BAR_H)
-
-    local background = frame.Background
-    background:ClearAllPoints()
-    background:SetPoint("TOPLEFT", left)
-    background:SetPoint("BOTTOMRIGHT", right)
-    placeDivider(background, left)
-    local settingsDivider = placeDivider(background, middle)
-    return left, middle, right, settingsDivider
+    right:SetPoint("BOTTOMRIGHT")
+    return left, middle, right
 end
 
--- Search box above the left list and one short help line above the middle and right columns, centred on the attic.
+-- Search box above the left list, centred on the attic.
 local function createAttic(frame)
     local atticMiddle = (PANEL_INSET_TOP_OFFSET + PANEL_INSET_ATTIC_OFFSET) / 2
     local searchBox = CreateSearchBox(frame)
     searchBox:SetPoint("LEFT", frame, "TOPLEFT", 64, atticMiddle)
     searchBox:SetPoint("RIGHT", frame, "TOPLEFT", PANEL_INSET_LEFT_OFFSET + COLUMN_W - SCROLL_GUTTER - INPUT_CAP, atticMiddle)
     hookTip(searchBox, SEARCH, "Filters the list by title, note, zone or checklist items.")
-
-    local line = CreateText(frame, GameFontHighlight)
-    line:SetPoint("LEFT", frame, "TOPLEFT", PANEL_INSET_LEFT_OFFSET + COLUMN_W + GAP + PADDING, atticMiddle)
-    line:SetPoint("RIGHT", frame, "TOPRIGHT", PANEL_INSET_RIGHT_OFFSET - PADDING, atticMiddle)
-    line:SetWordWrap(false)
-    line:SetText(TEXT.ATTIC)
-    return searchBox, line
+    return searchBox
 end
 
 -- Tooltip for a row in the left list: trigger, alert type, scope, and a preview of its note or checklist.
@@ -1162,6 +1140,7 @@ local function createWhen(settings)
     when.preview:SetHeight(PREVIEW_H)
     when.preview:SetJustifyV("TOP")
     when.preview:SetWordWrap(true)
+    when.preview:SetSpacing(4)
 
     -- The trigger decides which fields show. Countdown has a duration line with its box and unit dropdown, then
     -- Repeat, Count Offline and Restart;
@@ -1256,7 +1235,7 @@ end
 
 local function buildPanel()
     local frame = CreateWindow("SimpleRemindersFrame", ns.title, ns.ICON, PANEL_W, PANEL_H, SimpleRemindersDB.window)
-    local left, middle, right, settingsDivider = createColumns(frame)
+    local left, middle, right = createColumns(frame)
     local searchBox = createAttic(frame)
 
     -- selected is the stored reminder the detail shows, nil while it shows none. The form holds its picks;
@@ -1554,7 +1533,6 @@ local function buildPanel()
     local function refreshMode()
         editor:SetShown(selected ~= nil)
         settings:SetShown(selected ~= nil)
-        settingsDivider:SetShown(selected ~= nil)
         emptyEditor:SetShown(selected == nil)
         emptyEditor:SetText(#Reminders.Sorted() == 0 and TEXT.EMPTY_FIRST or TEXT.EMPTY_PICK)
         deleteButton:SetEnabled(selected ~= nil)
